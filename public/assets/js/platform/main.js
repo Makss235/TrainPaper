@@ -16,6 +16,7 @@ import { Engine, loadData } from "../../../engine/index.js";
 import { startApp } from "../lib/app.js";
 import { swapInfo, updateInfo } from "../lib/info.js";
 import { noAnimation, onChange, settings } from "../lib/settings.js";
+import { segmented } from "../lib/ui.js";
 import { Train, TrainCatalog } from "../rail/index.js";
 import "./components/index.js";
 import { realWeather } from "../lib/weather.js";
@@ -49,7 +50,32 @@ const weather = realWeather((key, intensity) => engine.weather.set(key, { intens
 const state = { sceneId: null, info: null, list: [], current: undefined, loading: null };
 /** @type {any} */
 let app = null;
-/** @type {any} */ (window).trainpaper = { engine, state, catalog };
+let mockId = params.get("mock") || "";
+if (mockId && !Object.hasOwn(catalog.types, mockId)) {
+  console.warn(`Неизвестный состав «${mockId}». Доступны: ${Object.keys(catalog.types).join(", ")}`);
+  mockId = "";
+}
+const mockPicker = {
+  key: "mock",
+  options: () => [["", "По расписанию"], ...Object.entries(catalog.types).map(([id, t]) => [id, t.name || id])],
+  value: () => mockId, select: selectMock,
+};
+const devMocks = params.has("dev") ? segmented(mockPicker.key, mockPicker.options, mockPicker) : null;
+/** @type {any} */ (window).trainpaper = { engine, state, catalog, mock: selectMock };
+
+/** Выбор хранится только в адресе этой вкладки. Пустое значение возвращает обычное табло. */
+function selectMock(id = "") {
+  if (id && !Object.hasOwn(catalog.types, id)) throw new Error(`Неизвестный состав «${id}»`);
+  mockId = id || "";
+  const url = new URL(location.href);
+  if (mockId) url.searchParams.set("mock", mockId);
+  else url.searchParams.delete("mock");
+  history.replaceState(null, "", url);
+  devMocks?.sync();
+  app.ui.refreshExtras();
+  previewModel();
+  showFlat(state.current, true);
+}
 
 /** Сцена для станции: выбранная вручную или назначенная станции в scenes/index.jsonc, иначе по умолчанию. */
 function sceneFor(/** @type {string | number} */ stationId, choice = "auto") {
@@ -98,14 +124,25 @@ function applyPlatform(/** @type {string | number} */ stationId, smooth = false)
   else change();
 }
 
-/** Данные табло → сцена: источники расписания 3D-сцены (поезд подходит, стоит, уходит) или поезд плоской сцены. */
+/** Подмена модели на основном пути не затрагивает табло и расписание. */
+function previewModel() {
+  const manager = /** @type {any} */ (engine.scene.findComponent("TrainManager"));
+  const stop = /** @type {any} */ (engine.scene.findComponent("StopPoint"));
+  if (stop?.track) manager?.previewModel(stop, mockId);
+}
+
+function showFlat(/** @type {any} */ current, quick = false) {
+  for (const t of flatTrains()) {
+    const type = mockId || params.get("train") || catalog.typeFor(current?.train);
+    t.show(current, { instant: quick, sprites: catalog.types[type]?.sprites });
+  }
+}
+
+/** Данные табло → сцена: источники расписания 3D-сцены или поезд плоской сцены. */
 function feed(/** @type {any} */ current, first = false) {
   const quick = first || instant();
   for (const s of sources()) s.setBoard(current, { instant: quick });
-  for (const t of flatTrains()) {
-    const type = params.get("train") || catalog.typeFor(current?.train);
-    t.show(current, { instant: quick, sprites: catalog.types[type]?.sprites });
-  }
+  showFlat(current, quick);
 }
 
 /** Панель с поездом (вид «Вагон»): показывает поезд, который сейчас на экране. */
@@ -130,7 +167,8 @@ function loadScene(/** @type {any} */ entry) {
     applyPlatform(state.info?.id ?? settings().station);
     $("board").style.display = boards().length ? "" : "none";
     // новая сцена: поезд с табло уже стоит у платформы
-    if (state.current !== undefined) feed(state.current, true);
+    if (mockId) previewModel();
+    if (state.current !== undefined || mockId) feed(state.current ?? null, true);
     refreshInfo();
     app?.ui.refreshExtras();
   };
@@ -151,6 +189,10 @@ engine.on("environment", (/** @type {any} */ e) => $("poster").style.setProperty
 app = startApp({
   name: "platform",
   uiExtras: [
+    {
+      title: "Тестовый поезд", ...mockPicker,
+      visible: () => params.has("dev") || params.has("mock") || !!mockId,
+    },
     { title: "Погода", key: "weather", options: () => [["auto", "Авто"], ...engine.weather.presets] },
     // тип платформы — у вида «Вагон»: по станции или выбранный вручную
     { title: "Платформа", key: "platform", visible: () => flat(), options: () => [["auto", "По станции"], ...PLATFORMS] },
@@ -210,8 +252,9 @@ engine.on("contextRestored", () => location.reload());
 
 // консоль разработчика: trainpaper.engine.cameras.use("Общий"), trainpaper.engine.weather.set("snow"),
 // trainpaper.engine.time.scale = 60
-if (params.has("dev")) {
+if (devMocks) {
   import("../../../engine/dev/inspector.js").then(m => m.startInspector(engine, {
+    sections: { "Моки поездов": devMocks.box },
     actions: {
       "Смена поезда": () => sources().forEach(s => s.replay()),
       "Транзит": () => {

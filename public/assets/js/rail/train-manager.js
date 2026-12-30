@@ -69,10 +69,46 @@ export class TrainManager extends Component {
   queues = new Map();
   /** @type {Map<string, TrainEntry | null>} кто сейчас занимает путь */
   busy = new Map();
+  /** @type {{track: string, stop: import("./stop-point.js").StopPoint, consist: string} | null} */
+  #preview = null;
+  /** Модель на пустом пути не занимает очередь и не создаёт рейс. @type {import("../../../engine/index.js").GameObject | null} */
+  #standIn = null;
 
   onDestroy() {
+    this.#standIn?.destroy();
     for (const e of this.trains.values()) e.go?.destroy();
     this.trains.clear();
+  }
+
+  /** Заменить только вагоны на пути у остановки. Пустая строка возвращает исходный состав.
+   * @param {import("./stop-point.js").StopPoint} stop @param {string} consist */
+  previewModel(stop, consist) {
+    if (!stop.track) return;
+    const track = stop.track.gameObject.name;
+    this.#standIn?.destroy();
+    this.#standIn = null;
+    this.#preview = consist ? { track, stop, consist } : null;
+    const entry = this.busy.get(track);
+    if (!entry) this.#showStandIn();
+    else if (entry.motion?.track) entry.train.set({ consist: this.#model(entry) });
+  }
+
+  /** @param {TrainEntry} entry */
+  #model(entry) {
+    return this.#preview?.track === entry.trackName ? this.#preview.consist : entry.spec.consist ?? "fpk-long";
+  }
+
+  async #showStandIn() {
+    const preview = this.#preview;
+    if (!preview || this.#standIn || this.destroyed) return;
+    const go = await this.spawnObject({ id: "предпросмотр", consist: preview.consist });
+    if (this.destroyed || preview !== this.#preview || this.busy.get(preview.track) || this.#standIn) {
+      go.destroy();
+      return;
+    }
+    this.#standIn = go;
+    await /** @type {any} */ (go.getComponent("Train")).ready;
+    if (this.#standIn === go && !this.destroyed) /** @type {any} */ (go.getComponent("TrainMotion")).placeAt(preview.stop, -1);
   }
 
   /** Панель инспектора (engine/dev/inspector.js). */
@@ -166,7 +202,14 @@ export class TrainManager extends Component {
     const q = this.queues.get(track) || [];
     const e = q.shift();
     this.queues.set(track, q);
-    if (!e) return;
+    if (!e) {
+      if (this.#preview?.track === track) this.#showStandIn();
+      return;
+    }
+    if (this.#preview?.track === track) {
+      this.#standIn?.destroy();
+      this.#standIn = null;
+    }
     this.busy.set(track, e);
     e.done = this.#run(e).catch(error => {
       if (error?.name !== "CancelledError") console.error(`Поезд «${e.id}»:`, error);
@@ -219,12 +262,20 @@ export class TrainManager extends Component {
   /** Программа поезда. @param {TrainEntry} e */
   async #run(e) {
     const spec = e.spec, L = this.#limits(spec);
-    const go = await this.spawnObject(spec);
+    let consist = this.#model(e);
+    const go = await this.spawnObject({ ...spec, consist });
     if (this.trains.get(e.id) !== e || this.destroyed) { go.destroy(); return; }
     e.go = go;
     e.train = go.getComponent("Train");
     e.motion = go.getComponent("TrainMotion");
-    await e.train.ready;
+    // Пока загружалась модель, в инспекторе могли выбрать другую.
+    while (true) {
+      await e.train.ready;
+      if (this.trains.get(e.id) !== e || this.destroyed) return;
+      if (consist === this.#model(e)) break;
+      consist = this.#model(e);
+      e.train.set({ consist });
+    }
     this.gameObject.emit("trainSpawned", e);
     this.engine.events.emit("trainSpawned", e);
     const plan = this.#plan(spec, e.train.length);

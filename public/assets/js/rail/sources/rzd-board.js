@@ -32,6 +32,8 @@ export class RzdBoard extends Component {
 
   /** @type {any} элемент табло, чей поезд сейчас у платформы (или подходит) */
   shown = null;
+  /** При повторе показанный и ожидающий поезда имеют один рейс, но разные id в TrainManager. */
+  shownId = "";
   /** @type {any} текущий элемент табло */
   current = null;
   /** @type {Record<string, any>[]} */
@@ -49,10 +51,12 @@ export class RzdBoard extends Component {
     // что показывать на табло — поезд, который появился на пути (или null, когда ушёл последний)
     this.on(this.engine, "trainSpawned", (/** @type {any} */ e) => {
       if (!e.spec.item || !this.#mine(e)) return;
+      this.shownId = e.id;
       this.#show(e.spec.item);
     });
     this.on(this.engine, "trainRemoved", (/** @type {any} */ e) => {
-      if (!this.#mine(e) || this.shown?.train.id !== e.spec.item?.train.id) return;
+      if (this.shownId !== e.id) return;
+      this.shownId = "";
       if (!this.current) this.#show(null);
     });
   }

@@ -129,9 +129,9 @@
     "trains/freight/cistern2": "trains/TPF2/freight/cistern2.glb",
     "trains/freight/cistern3": "trains/TPF2/freight/cistern3.glb",
     "trains/freight/hopper1": "trains/TPF2/freight/hopper1.glb",
-    "trains/suburban/lastochka-golova": "trains/TPF2/suburban/lastockta_es2g_RZD_front.glb",
-    "trains/suburban/lastochka-motor": "trains/TPF2/suburban/lastockta_es2g_RZD_motor.glb",
-    "trains/suburban/lastochka-wagon": "trains/TPF2/suburban/lastockta_es2g_RZD_wagon.glb"
+    "trains/suburban/lastochka-golova": "trains/TPF2/suburban/lastochka_es2g_RZD_front.glb",
+    "trains/suburban/lastochka-motor": "trains/TPF2/suburban/lastochka_es2g_RZD_motor.glb",
+    "trains/suburban/lastochka-wagon": "trains/TPF2/suburban/lastochka_es2g_RZD_wagon.glb"
   },
 
   "models": {

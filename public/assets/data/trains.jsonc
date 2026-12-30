@@ -10,15 +10,19 @@
 //   (arrival | departure | transit). default — если ни одно не подошло.
 // sprites — замены спрайтов вида «Вагон» по меткам sprite:… в flat.jsonc.
 // Пути от assets/, неуказанные слои остаются как в сцене.
+// Все types доступны через ?mock=<ключ>: этот параметр меняет только модель; данные табло остаются настоящими.
+// Поле mock сохранено для совместимости, его номер и категория не используются.
 // Сцена может добавить свои правила: компонент RzdBoard, свойство rules.
 {
   "types": {
     "fpk-long": {
       "name": "Пассажирский дальнего следования",
+      "mock": { "number": "119А", "type": "long" },
       "consist": ["trains/loco-ep", { "model": "trains/coach-fpk", "repeat": 6 }]
     },
     "fpk-double": {
       "name": "Двухэтажный",
+      "mock": { "number": "005А", "type": "long" },
       "sprites": {
         "tail": "img/sprites/double.svg", "coach": "img/sprites/double.svg",
         "tailLights": "img/sprites/double-lights.svg", "coachLights": "img/sprites/double-lights.svg"
@@ -27,6 +31,7 @@
     },
     "emu-fast": {
       "name": "ЭД4М",
+      "mock": { "number": "6507", "type": "suburban" },
       "sprites": {
         "tail": "img/sprites/emu-tail.svg", "tailLights": "img/sprites/emu-tail-lights.svg",
         "coach": "img/sprites/emu.svg", "coachLights": "img/sprites/emu-lights.svg",
@@ -36,6 +41,7 @@
     },
     "emu-ep2d": {
       "name": "ЭП2Д",
+      "mock": { "number": "6713", "type": "suburban" },
       "sprites": {
         "tail": "img/sprites/ep2d-tail.svg", "tailLights": "img/sprites/ep2d-tail-lights.svg",
         "coach": "img/sprites/ep2d.svg", "coachLights": "img/sprites/ep2d-lights.svg",
@@ -45,6 +51,7 @@
     },
     "freight": {
       "name": "Грузовой",
+      "mock": { "number": "2001", "type": "other" },
       "consist": [
         { "random": ["trains/freight/vl10", "trains/freight/vl10u"], "count": [1, 1] },
         { "random": [
@@ -63,7 +70,9 @@
     },
     "emu-es2g": {
       "name": "Ласточка",
-      "consist": ["trains/suburban/lastochka-golova", "trains/suburban/lastochka-motor", "trains/suburban/lastochka-wagon", "trains/suburban/lastochka-motor:flip", "trains/suburban/lastochka-golova:flip"]
+      "mock": { "number": "7511", "type": "suburban" },
+      // У модели ЭС2Г кабина на конце z = 0. Разворачиваем голову, хвост оставляем как есть.
+      "consist": ["trains/suburban/lastochka-golova:flip", "trains/suburban/lastochka-motor", "trains/suburban/lastochka-wagon", "trains/suburban/lastochka-motor:flip", "trains/suburban/lastochka-golova"]
     }
   },
 

@@ -1,3 +1,6 @@
+.ei .seg { gap: 4px; }
+.ei .seg button { flex: auto; margin: 0; max-width: 100%; overflow-wrap: anywhere; }
+
 .html-layer {
   position: absolute;
   inset: 0;

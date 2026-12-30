@@ -15,6 +15,8 @@ import * as THREE from "three";
 import { Component } from "../../../../engine/index.js";
 import { Plate } from "../plate.js";
 
+const EMPTY_SPRITES = {};
+
 export class FlatTrain extends Component {
   static type = "FlatTrain";
   static doc = "Поезд 2D-сцены: спрайты вагонов уезжают вправо и подходят слева при смене поезда; рисует маршрутную табличку.";
@@ -28,6 +30,8 @@ export class FlatTrain extends Component {
 
   /** Элемент табло, поезд которого сейчас на экране (или null) @type {any} */
   shown = null;
+  /** @type {Record<string, string>} */
+  activeSprites = EMPTY_SPRITES;
   present = false;
   busy = false;
   /** @type {any} следующий поезд в очереди (undefined — очереди нет) */
@@ -85,13 +89,15 @@ export class FlatTrain extends Component {
    * Показать поезд (элемент табло или null — поездов нет). instant — без движения (первая загрузка, скрытая вкладка).
    * @param {any} item @param {{instant?: boolean, sprites?: Record<string, string>}} [o]
    */
-  show(item, { instant = false, sprites = {} } = {}) {
+  show(item, { instant = false, sprites = EMPTY_SPRITES } = {}) {
     // тот же поезд, обновились данные (время, опоздание) — только табличка
     if (item && this.shown && item.train.id === this.shown.train.id && this.pending === undefined) {
       this.shown = item;
       this.plateTexture?.set(item.train);
-      this.invalidate();
-      return;
+      if (this.activeSprites === sprites) {
+        this.invalidate();
+        return;
+      }
     }
     this.pending = { item: item ?? null, sprites };
     this.instant = instant;
@@ -116,6 +122,7 @@ export class FlatTrain extends Component {
         for (const { sprite, texture } of layers || []) {
           if (texture !== sprite.external) sprite.setTexture(texture);
         }
+        this.activeSprites = sprites;
         this.shown = next;
         this.plateTexture?.set(next?.train ?? null);
         this.engine.events.emit("flatTrain", { source: this, item: next });

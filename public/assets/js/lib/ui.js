@@ -31,7 +31,7 @@ const h = (tag, attrs = {}, ...children) => {
  * value() и select(v) — свой источник значения (например, ракурс камеры, который не сохраняется).
  * options — [[значение, подпись], ...] или функция, возвращающая такой список (перечитывается в rebuild).
  */
-function segmented(key, options, { value = () => settings()[key], select = v => update({ [key]: v }) } = {}) {
+export function segmented(key, options, { value = () => settings()[key], select = v => update({ [key]: v }) } = {}) {
   const box = h("div", { class: "seg", role: "radiogroup" });
   const rebuild = () => {
     const list = typeof options === "function" ? options() : options;

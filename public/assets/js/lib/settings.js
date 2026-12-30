@@ -50,13 +50,14 @@ export function update(patch) {
     localStorage.setItem(KEY, JSON.stringify(current));
   } catch { /* приватный режим — ничего страшного */ }
   // чтобы обновление страницы не вернуло старую станцию или прежний вид (параметры адреса важнее сохранённых)
+  const url = new URL(location.href);
   let urlChanged = false;
   for (const key of ["station", "view"]) {
-    if (!params.has(key) || !(key in patch)) continue;
-    params.set(key, String(current[key]));
+    if (!url.searchParams.has(key) || !(key in patch)) continue;
+    url.searchParams.set(key, String(current[key]));
     urlChanged = true;
   }
-  if (urlChanged) history.replaceState(null, "", `${location.pathname}?${params}`);
+  if (urlChanged) history.replaceState(null, "", url);
   listeners.forEach(fn => fn(current, patch));
 }
 

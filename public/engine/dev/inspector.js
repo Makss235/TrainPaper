@@ -17,16 +17,16 @@ import * as THREE from "three";
 import { getComponentClass, registerComponent } from "../core/component.js";
 
 const CSS = `
-.ei{position:absolute;z-index:40;left:10px;top:10px;bottom:10px;width:330px;display:flex;flex-direction:column;gap:6px;
-  font:12px/1.35 ui-monospace,Consolas,monospace;color:#e6ebf2;pointer-events:none}
-.ei>section{pointer-events:auto;background:rgba(12,16,26,.9);border-radius:10px;padding:8px 10px;overflow:auto}
+.ei{position:absolute;z-index:40;left:10px;top:10px;bottom:10px;width:min(330px,100% - 20px);display:flex;flex-direction:column;gap:6px;
+  font:12px/1.35 ui-monospace,Consolas,monospace;color:#e6ebf2;overflow-y:auto;scrollbar-width:thin}
+.ei>section{flex-shrink:0;background:rgba(12,16,26,.9);border-radius:10px;padding:8px 10px;overflow:auto}
 .ei h4{margin:0 0 4px;font:600 12px/1.3 inherit;color:#ffb21e}
 .ei button{margin:2px 3px 2px 0;padding:2px 7px;border:1px solid rgba(255,255,255,.2);border-radius:6px;background:rgba(255,255,255,.06);color:inherit;font:inherit;cursor:pointer}
 .ei button.on{background:#e21a1a;border-color:#e21a1a}
+.ei .tree,.ei .props{flex:1 0 14vh}
 .ei .tree{max-height:30vh}
 .ei .row{cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:1px 4px;border-radius:4px}
 .ei .row:hover{background:rgba(255,255,255,.08)} .ei .row.sel{background:rgba(226,26,26,.35)} .ei .row .t{color:#8a96a8}
-.ei .props{flex:1}
 .ei label{display:flex;gap:4px;align-items:center;margin:2px 0} .ei label>span{flex:0 0 92px;color:#aab4c4;overflow:hidden;text-overflow:ellipsis}
 .ei input,.ei select,.ei textarea{min-width:0;flex:1;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.15);border-radius:4px;color:inherit;font:inherit;padding:1px 4px}
 .ei input[type=checkbox]{flex:0}
@@ -49,7 +49,7 @@ const h = (tag, attrs = {}, ...children) => {
 };
 const r3 = v => Math.round(v * 1000) / 1000;
 
-export function startInspector(engine, { actions = {} } = {}) {
+export function startInspector(engine, { actions = {}, sections = {} } = {}) {
   document.head.append(h("style", {}, CSS));
   const root = h("div", { class: "ei" });
   engine.container.append(root);
@@ -67,7 +67,10 @@ export function startInspector(engine, { actions = {} } = {}) {
     btn("Скачать сцену", () => download()), btn("Кадр", () => engine.invalidate("scene", "sky", "shadow")),
     ...Object.entries(actions).map(([label, fn]) => btn(label, fn)),
     cams);
-  root.append(top, timeBox, panelBox, tree, props);
+  // Постоянные блоки приложения сохраняют фокус и состояние при обновлении панелей компонентов.
+  const extras = Object.entries(sections).map(([title, content]) =>
+    h("section", { "aria-label": title }, h("h4", {}, title), content));
+  root.append(top, ...extras, timeBox, panelBox, tree, props);
 
   // ---------- счётчики ----------
   let lastFrames = 0, lastLayers = {};
